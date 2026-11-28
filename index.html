@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASPAN Barber Shop — Қазақстандағы үздік барбершоп</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+
+  <!-- ТҰРАҚТЫ ҮСТІҢГІ НАВИГАЦИЯ -->
+  <div class="top-navbar-bar">
+    <div class="container">
+      <header class="header">
+        <div class="header-left">
+          <a href="#" class="logo-box" onclick="showHomeView(event)">
+            <div class="logo-icon">
+              <img src="aspan-logo.jpg" onerror="this.onerror=null;this.src='https://placehold.co/80x80/141312/F4B446?text=A';" alt="ASPAN логотип" />
+            </div>
+            <div class="logo-text">
+              <span>ASPAN</span>
+              <small>barber shop</small>
+            </div>
+          </a>
+
+          <!-- Логотип жанынан 5 қаланы ауыстыру батырмасы -->
+          <button type="button" class="city-pill" onclick="openCityModal()">
+            <span id="currentCityLabel">Алматы</span>
+            <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </div>
+
+        <nav class="nav-links">
+          <a href="#services" data-i18n="navServices" onclick="showHomeView()">Қызметтер</a>
+          <a href="#barbers" data-i18n="navBarbers" onclick="showHomeView()">Шеберлер</a>
+          <a href="#about" data-i18n="navAbout" onclick="showHomeView()">Біз туралы</a>
+          <a href="#promos" data-i18n="navPromos" onclick="showHomeView()">Акциялар</a>
+          <a href="#articles" data-i18n="navArticles" onclick="showHomeView()">Мақалалар</a>
+          <a href="#contacts" data-i18n="navContacts" onclick="showHomeView()">Байланыс</a>
+        </nav>
+
+        <div class="header-right">
+          <div class="lang-switch">
+            <button type="button" class="lang-btn active" id="langBtnKk" onclick="setSiteLang('kk')">KZ</button>
+            <button type="button" class="lang-btn" id="langBtnRu" onclick="setSiteLang('ru')">RU</button>
+          </div>
+          <a href="tel:+77028236736" class="phone-link" id="headerPhoneLink">+7 702 823 6736</a>
+          <button type="button" class="btn-tg-pill" onclick="openTelegramModal()">TG Бот</button>
+          <button type="button" class="btn-cabinet-pill" onclick="openCabinetOrAuth()">
+            <span id="headerAuthLabel">Жеке кабинет</span>
+          </button>
+          <button type="button" class="btn-header-pill" onclick="openCart()">
+            <span data-i18n="cartBtn">Себет</span> <span class="cart-badge" id="cartCount">0</span>
+          </button>
+        </div>
+      </header>
+    </div>
+  </div>
+
+  <!-- БАСТЫ БЕТ -->
+  <main id="homeView">
+    <div class="hero-wrapper">
+      <div class="container">
+        <div class="hero-content">
+          <div class="hero-left">
+            <div class="hero-pill" id="heroCityPill">Алматы қаласындағы үздік ASPAN Barber Shop!</div>
+            <h1 class="hero-title" data-i18n="heroTitle">ASPAN BARBER SHOP-ҚА ШАШ ҚИЮҒА 20% ЖЕҢІЛДІКПЕН ЖАЗЫЛЫҢЫЗ*</h1>
+            <button type="button" class="btn-primary" data-i18n="heroCta" onclick="openBooking('Алғашқы келуге 20% жеңілдік', 'Барбер')">Қазір жазылу</button>
+            <p class="hero-note" data-i18n="heroNote">* акция тек алғашқы келуге жарамды</p>
+          </div>
+
+          <div class="video-trigger-wrap">
+            <div class="video-circle" onclick="openVideoModal()" title="Барбершоп туралы видео">
+              <svg class="rotating-text" viewBox="0 0 120 120">
+                <defs>
+                  <path id="circlePath" d="M 60, 60 m -46, 0 a 46,46 0 1,1 92,0 a 46,46 0 1,1 -92,0" />
+                </defs>
+                <text><textPath href="#circlePath">• БАРБЕРШОП ТУРАЛЫ ВИДЕО •</textPath></text>
+              </svg>
+              <div class="play-icon">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="#FFFFFF"><polygon points="6 3 20 12 6 21 6 3"/></svg>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="info-bar">
+          <div class="info-item">
+            <div>
+              <h4 id="heroInfoCityTitle">АЛМАТЫ</h4>
+              <p id="heroInfoAddress">Алматы қ., Абай даңғылы, 40</p>
+            </div>
+            <svg class="info-watermark" width="50" height="50" viewBox="0 0 24 24" fill="currentColor"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7z"/></svg>
+          </div>
+          <div class="info-item">
+            <div>
+              <h4>5,0</h4>
+              <p>2GIS & Яндекс рейтингі</p>
+            </div>
+            <div class="info-watermark" style="font-weight:900;font-size:42px;line-height:1;">5.0</div>
+          </div>
+          <div class="info-item">
+            <div>
+              <h4>ЖҰМЫС ІСТЕЙМІЗ</h4>
+              <p>10:00–21:00</p>
+            </div>
+            <div class="sign-badge">
+              <span class="s-open">АШЫҚ</span>
+              <span class="s-closed">ЖАБЫҚ</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ҚЫЗМЕТТЕР -->
+    <section class="section" id="services">
+      <div class="container">
+        <h2 class="section-title" data-i18n="secServices">БІЗДІҢ ҚЫЗМЕТТЕР</h2>
+        <div class="services-layout">
+          <div>
+            <div class="price-headers">
+              <div></div>
+              <div>Тағылымдамашы</div>
+              <div>Барбер</div>
+              <div>Аға барбер</div>
+            </div>
+            <div class="price-list" id="priceList"></div>
+          </div>
+          <div class="services-photo">
+            <img src="2026-10-26_17-22-16.jpg" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1622286342621-4bd786c2447c?auto=format&fit=crop&w=900&q=85';" alt="ASPAN қызметтері" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ШЕБЕРЛЕР -->
+    <section class="section" id="barbers">
+      <div class="container">
+        <div class="section-header-row">
+          <div>
+            <h2 class="section-title" style="margin-bottom:6px;" data-i18n="secBarbers">БІЗДІҢ ШЕБЕРЛЕР</h2>
+            <p style="color:var(--text-muted); font-size:14px;" data-i18n="secBarbersSub">Өзіңізге ұнаған барберді таңдап, тікелей онлайн жазылыңыз</p>
+          </div>
+        </div>
+        <div class="barbers-grid" id="barbersGrid"></div>
+      </div>
+    </section>
+
+    <!-- КОСМЕТИКА -->
+    <section class="section section-interior-warm" id="cosmetics">
+      <div class="container">
+        <div class="section-header-row">
+          <h2 class="section-title" style="margin-bottom:0;" data-i18n="secCosmetics">БІЗДІҢ КОСМЕТИКАНЫ БАЙҚАП КӨРІҢІЗ</h2>
+          <div class="carousel-controls">
+            <button type="button" class="circle-arrow" onclick="scrollCosmetics(-1)">‹</button>
+            <button type="button" class="circle-arrow" onclick="scrollCosmetics(1)">›</button>
+          </div>
+        </div>
+        <div class="products-grid" id="productsGrid"></div>
+      </div>
+    </section>
+
+    <!-- БІЗ ТУРАЛЫ -->
+    <section class="section" id="about">
+      <div class="container">
+        <div class="about-layout">
+          <div>
+            <h2 class="section-title" id="aboutSectionTitle" style="margin-bottom:14px;">АБАЙ ДАҢҒЫЛЫНДАҒЫ ASPAN BARBER SHOP ТУРАЛЫ</h2>
+            <div class="badge-pill">Бірегей орын</div>
+            <div class="about-text">
+              <p id="aboutDesc1">Абай даңғылы, 40 мекенжайындағы ASPAN Barber Shop — барбершоп туралы түсінігіңізді түбегейлі өзгертетін ерекше ерлер кеңістігі.</p>
+              <p>160 шаршы метр нағыз стиль аумағы. 8 кәсіби кресло. Ең қатаң іріктеуден өткен шеберлер.</p>
+              <p id="aboutDesc3">Біз сізді Алматы қаласының ең үздік барбершопында күтеміз!</p>
+            </div>
+            <div class="slider-nav">
+              <button type="button" class="circle-arrow" onclick="changeSlide(-1)">‹</button>
+              <div class="progress-track"><div class="progress-fill" id="aboutProgress"></div></div>
+              <button type="button" class="circle-arrow" onclick="changeSlide(1)">›</button>
+            </div>
+          </div>
+          <div class="gallery-card">
+            <img id="slideImg1" src="2026-10-26_17-22-16.jpg" onerror="this.onerror=null;this.src='https://images.unsplash.com/photo-1585747860715-2ba37e788b70?auto=format&fit=crop&w=1000&q=85';" alt="ASPAN интерьері" />
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- АКЦИЯЛАР -->
+    <section class="section" style="padding-top:16px;" id="promos">
+      <div class="container">
+        <h2 class="section-title">БІЗДІҢ АКЦИЯЛАР</h2>
+        <div class="promos-grid" id="promosGrid"></div>
+      </div>
+    </section>
+
+    <!-- МАҚАЛАЛАР -->
+    <div class="dark-section" id="articles">
+      <div class="container">
+        <div class="yt-header">
+          <h2 class="section-title text-white" style="margin-bottom:0;">МАҚАЛАЛАР ЖӘНЕ ЖАҢАЛЫҚТАР</h2>
+          <button type="button" class="btn-primary" onclick="openArticlePage(0)">Барлық жаңалықтар</button>
+        </div>
+        <div class="articles-grid" id="articlesGrid"></div>
+      </div>
+    </div>
+
+    <!-- ПІКІРЛЕР, SEO, FAQ -->
+    <section class="section" id="faq">
+      <div class="container">
+        <div class="section-header-row">
+          <h2 class="section-title" style="margin-bottom:0;">КЛИЕНТТЕР ПІКІРІ • 5,0 ★</h2>
+          <button type="button" class="btn-small-orange" style="padding:11px 20px; font-size:13px;" onclick="openReviewModal()">+ Пікір қалдыру (Сыйлыққа балауыз)</button>
+        </div>
+        <div class="reviews-grid" id="reviewsGrid"></div>
+
+        <div class="seo-block">
+          <h2>ASPAN BARBER SHOP: ЖОҒАРЫ ДЕҢГЕЙДЕГІ ЕРЛЕР СТИЛІ</h2>
+          <p><strong>ASPAN Barber Shop</strong> — мінсіз ерлер образы қалыптасатын орын. Біз кәсіби ерлер шаш қиюын, қырынуды және сақал күтімін ұсынамыз. Біздің шеберлер — классикалық және заманауи техникаларды жетік меңгерген кәсіпқойлар.</p>
+        </div>
+
+        <div class="faq-grid">
+          <div class="faq-card" id="faq1">
+            <h3>ASPAN Barber Shop қандай қызметтер ұсынады?</h3>
+            <p class="faq-excerpt">Ерлердің шаш қиюы, сақалды сәндеу, балалар және әке мен бала қиюы, бетті қыру, балауыз және камуфляждау.</p>
+            <button type="button" class="btn-small-orange" onclick="toggleFaq('faq1', this)">Толығырақ оқу</button>
+          </div>
+          <div class="faq-card" id="faq2">
+            <h3>10% Кешбэк және сыйлық промокоды қалай жұмыс істейді?</h3>
+            <p class="faq-excerpt">Жеке кабинетке кіргенде барлық сатып алу мен қызметтен 10% бонус есептеледі, ал пікір қалдырғанда ASPAN-WAX промокоды беріледі.</p>
+            <button type="button" class="btn-small-orange" onclick="toggleFaq('faq2', this)">Толығырақ оқу</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- КАРТА -->
+    <section class="section" style="padding-top:10px;" id="contacts">
+      <div class="container">
+        <h2 class="section-title" style="margin-bottom:12px;">БІЗДІ ҚАЛАЙ ТАБУҒА БОЛАДЫ</h2>
+        <div class="map-pill" id="mapAddressPill">Алматы қ., Абай даңғылы, 40</div>
+        <div class="map-box">
+          <iframe id="branchMapIframe" src="https://yandex.ru/map-widget/v1/?ll=76.928480%2C43.238949&z=16&pt=76.928480,43.238949,pm2orgm" allowfullscreen="true" title="Карта"></iframe>
+          <div class="contact-card">
+            <h3>Біз байланыстамыз</h3>
+            <div class="contact-row">
+              <div class="c-icon">📞</div>
+              <a href="tel:+77028236736" id="contactCardPhone">+7 702 823 6736</a>
+            </div>
+            <div class="contact-row">
+              <div class="c-icon">📍</div>
+              <span id="contactCardAddress">Алматы, Абай<br>даңғылы, 40</span>
+            </div>
+            <div class="contact-row">
+              <div class="c-icon">🕒</div>
+              <span>10:00–21:00</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- МАҚАЛА БЕТІ -->
+  <section id="articlePageView" style="display:none; padding-bottom:48px;">
+    <div style="background:#1B1815; padding:18px 0;">
+      <div class="container">
+        <button type="button" class="btn-header-pill" onclick="showHomeView()">← Басты бетке оралу</button>
+      </div>
+    </div>
+    <div class="container" style="padding-top:28px;">
+      <img id="articleHeroImg" src="" alt="" style="width:100%; max-height:340px; object-fit:cover; border-radius:20px; margin-bottom:20px;" />
+      <span id="articleHeroDate" class="badge-pill" style="margin-bottom:10px;"></span>
+      <h1 id="articleHeroTitle" class="section-title" style="margin-bottom:16px;"></h1>
+      <div id="articleBodyContent" style="font-size:15px; line-height:1.75; color:#3A3A3A; margin-bottom:36px;"></div>
+      <h2 class="section-title">ҚЫЗЫҚТЫ БОЛУЫ МҮМКІН</h2>
+      <div class="related-articles-grid" id="relatedArticlesGrid"></div>
+    </div>
+  </section>
+
+  <!-- ЖЕКЕ КАБИНЕТ ЖӘНЕ АДМИН ПАНЕЛІ -->
+  <section id="cabinetPageView" class="cabinet-page-view" style="display:none;">
+    <div class="container">
+      <div style="margin-bottom:18px;">
+        <button type="button" class="btn-small-orange" onclick="showHomeView()">← Басты бетке оралу</button>
+      </div>
+      <div id="cabinetDynamicContainer"></div>
+    </div>
+  </section>
+
+  <!-- ФУТЕР -->
+  <footer class="footer">
+    <div class="container">
+      <div class="footer-top">
+        <a href="#" class="logo-box" onclick="showHomeView(event)">
+          <div class="logo-icon"><img src="aspan-logo.jpg" onerror="this.onerror=null;this.src='https://placehold.co/80x80/141312/F4B446?text=A';" alt="ASPAN" /></div>
+          <div class="logo-text"><span>ASPAN</span><small>barber shop</small></div>
+        </a>
+        <div class="footer-nav">
+          <a href="#" onclick="showHomeView(event)">Басты бет</a>
+          <a href="#services" onclick="showHomeView()">Қызметтер</a>
+          <a href="#barbers" onclick="showHomeView()">Шеберлер</a>
+          <a href="#contacts" onclick="showHomeView()">Байланыс</a>
+        </div>
+        <div class="footer-contacts">
+          <a href="tel:+77028236736" style="font-size:17px; font-weight:800;">+7 702 823 6736</a>
+          <div class="social-pills">
+            <a href="https://wa.me/77028236736" target="_blank" class="s-pill s-wa">WhatsApp</a>
+            <button type="button" class="s-pill s-tg" onclick="openTelegramModal()">Telegram Бот</button>
+          </div>
+        </div>
+      </div>
+      <div class="footer-bottom">
+        <span id="footerAddressNote">© 2026 ASPAN Barber Shop • Алматы қ., Абай даңғылы, 40</span>
+        <span>Барлық құқықтар қорғалған</span>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ҚАЛҚЫМАЛЫ КАРТА БАТЫРМАСЫ -->
+  <a href="#contacts" onclick="showHomeView()" class="float-map-btn">📍<span>картадан<br>көрсету</span></a>
+
+  <!-- ҚАЛҚЫМАЛЫ ОҢ ЖАҚ ПАНЕЛЬ -->
+  <div class="float-right-stack" id="floatRightStack">
+    <div class="ai-chat-panel" id="aiChatPanel">
+      <div class="ai-chat-header">
+        <strong>✨ ASPAN ИИ-Кеңесші</strong>
+        <button type="button" style="background:none;color:#fff;font-size:16px;" onclick="toggleAiChat()">✕</button>
+      </div>
+      <div class="ai-chat-body" id="aiChatBody">
+        <div class="ai-msg-bot">Сәлем! Шаш үлгісін, бағаны немесе косметиканы таңдауға көмектесемін.</div>
+      </div>
+      <div class="ai-quick-chips">
+        <button type="button" class="ai-chip" onclick="askAiQuick('Қандай шаш үлгісі жарасады?')">Шаш үлгісі</button>
+        <button type="button" class="ai-chip" onclick="askAiQuick('Бағалар қандай?')">Бағалар</button>
+        <button type="button" class="ai-chip" onclick="askAiQuick('20% жеңілдік қалай істейді?')">20% жеңілдік</button>
+      </div>
+      <form class="ai-chat-form" onsubmit="handleAiSubmit(event)">
+        <input type="text" class="ai-chat-input" id="aiInput" placeholder="Сұрақ жазыңыз..." />
+        <button type="submit" class="ai-chat-send">→</button>
+      </form>
+    </div>
+
+    <div class="float-mini-row">
+      <button type="button" class="float-tg-btn" onclick="openTelegramModal()">✈️ TG Бот</button>
+      <button type="button" class="float-ai-btn" onclick="toggleAiChat()">✨ ИИ-Кеңесші</button>
+    </div>
+
+    <button type="button" class="float-book-btn" onclick="openBooking('Ерлердің шаш қиюы', 'Барбер')">
+      <div class="float-book-inner">
+        <img src="aspan-logo.jpg" onerror="this.onerror=null;this.src='https://placehold.co/60x60/141312/F4B446?text=A';" alt="ASPAN" class="float-book-logo" />
+        <strong>ЖАЗЫЛУ</strong>
+        <span>онлайн</span>
+      </div>
+    </button>
+  </div>
+
+  <!-- ҚАЛА ТАҢДАУ ТЕРЕЗЕСІ -->
+  <div class="modal-backdrop" id="cityModal" onclick="if(event.target===this) closeModal('cityModal')">
+    <div class="modal-card">
+      <button type="button" class="modal-close" onclick="closeModal('cityModal')">✕</button>
+      <h3 class="modal-title">Қаланы таңдаңыз</h3>
+      <p class="modal-sub">Қазақстандағы ASPAN Barber Shop филиалын таңдаңыз</p>
+      <div id="cityListContainer"></div>
+    </div>
+  </div>
+
+  <!-- АВТОРИЗАЦИЯ ТЕРЕЗЕСІ -->
+  <div class="modal-backdrop" id="authModal" onclick="if(event.target===this) closeModal('authModal')">
+    <div class="modal-card">
+      <button type="button" class="modal-close" onclick="closeModal('authModal')">✕</button>
+      <h3 class="modal-title">Жеке кабинет</h3>
+      <p class="modal-sub">Сатып алған өнімдер мен таңдалған прическалар тарихы</p>
+      <div class="auth-tabs">
+        <button type="button" class="auth-tab active" id="authTabLogin" onclick="switchAuthMode('login')">Кіру</button>
+        <button type="button" class="auth-tab" id="authTabRegister" onclick="switchAuthMode('register')">Тіркелу</button>
+        <button type="button" class="auth-tab" id="authTabAdmin" onclick="switchAuthMode('admin')">Админ кіру</button>
+      </div>
+      <div id="adminModeBanner" style="display:none; background:#FAF7F4; border:1px solid var(--border-subtle); padding:10px 12px; border-radius:10px; font-size:12px; margin-bottom:12px;">
+        <strong>Админ режимі:</strong> Басқару орталығына кіру
+      </div>
+      <form id="loginForm" onsubmit="handleLoginSubmit(event)">
+        <div class="form-group">
+          <label>Логин немесе телефон нөмірі</label>
+          <input type="text" id="loginUsername" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label>Құпия сөз</label>
+          <input type="password" id="loginPassword" class="form-control" required />
+        </div>
+        <button type="submit" class="btn-primary" id="loginSubmitBtn" style="width:100%;">Кабинетке кіру</button>
+      </form>
+      <form id="registerForm" style="display:none;" onsubmit="handleRegisterSubmit(event)">
+        <div class="form-group">
+          <label>Аты-жөніңіз</label>
+          <input type="text" id="regFullName" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label>Логин немесе телефон</label>
+          <input type="text" id="regUsername" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label>Құпия сөз ойлап табыңыз</label>
+          <input type="password" id="regPassword" class="form-control" required />
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;">Тіркелу және кабинетке өту</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ОНЛАЙН ЖАЗЫЛУ ТЕРЕЗЕСІ -->
+  <div class="modal-backdrop" id="bookingModal" onclick="if(event.target===this) closeModal('bookingModal')">
+    <div class="modal-card">
+      <button type="button" class="modal-close" onclick="closeModal('bookingModal')">✕</button>
+      <div style="display:flex; align-items:center; gap:12px; margin-bottom:10px;">
+        <div class="logo-icon" style="width:46px; height:46px;">
+          <img src="aspan-logo.jpg" onerror="this.onerror=null;this.src='https://placehold.co/80x80/141312/F4B446?text=A';" alt="ASPAN логотип" />
+        </div>
+        <div>
+          <h3 class="modal-title" style="margin-bottom:2px;">Онлайн жазылу</h3>
+          <p class="modal-sub" id="bookingModalSub" style="margin-bottom:0;">ASPAN Barber Shop</p>
+        </div>
+      </div>
+
+      <div class="booking-city-banner">
+        <div>
+          <strong style="display:block;font-size:13px;" id="bookingBranchCity">Филиал: Алматы</strong>
+          <span style="color:var(--text-muted);font-size:11.5px;" id="bookingBranchAddr">Алматы қ., Абай даңғылы, 40</span>
+        </div>
+        <button type="button" class="btn-small-orange" style="padding:6px 11px;font-size:11px;" onclick="closeModal('bookingModal'); openCityModal();">Қаланы ауыстыру</button>
+      </div>
+
+      <form onsubmit="submitBooking(event)">
+        <div class="form-group">
+          <label>Қызмет түрі</label>
+          <select id="bookService" class="form-control">
+            <option value="Ерлердің шаш қиюы">Ерлердің шаш қиюы (60 мин)</option>
+            <option value="Сақалды сәндеу">Сақалды сәндеу (45 мин)</option>
+            <option value="Балалардың шаш қиюы">Балалардың шаш қиюы (45 мин)</option>
+            <option value="Әке мен баланың шаш қиюы">Әке мен баланың шаш қиюы (60 мин)</option>
+            <option value="Ерлердің шаш қиюы + сақалды сәндеу">Ерлердің шаш қиюы + сақалды сәндеу (90 мин)</option>
+            <option value="Бетті қыру">Бетті қыру (45 мин)</option>
+            <option value="Балауызбен эпиляция: 1 аймақ">Балауызбен эпиляция: 1 аймақ (15 мин)</option>
+            <option value="Ақ шашты камуфляждау">Ақ шашты камуфляждау (30 мин)</option>
+            <option value="Корольдік қырыну (ыстық орамал)">Корольдік қырыну (ыстық орамал) (50 мин)</option>
+            <option value="Шаш пен сақалдың кешенді SPA күтімі">Шаш пен сақалдың кешенді SPA күтімі (100 мин)</option>
+            <option value="Алғашқы келуге 20% жеңілдік">Алғашқы келуге 20% жеңілдік</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Шебер</label>
+          <select id="bookMaster" class="form-control"></select>
+        </div>
+        <div class="form-group">
+          <label>Күні</label>
+          <input type="date" id="bookDate" class="form-control" onchange="renderTimeSlots()" required />
+        </div>
+        <div class="form-group">
+          <label>Уақыт слоты</label>
+          <input type="hidden" id="bookTime" value="15:00" />
+          <div class="slots-grid" id="timeSlotsGrid"></div>
+        </div>
+        <div class="form-group">
+          <label>Есіміңіз</label>
+          <input type="text" id="bookName" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label>Телефон нөміріңіз</label>
+          <input type="tel" id="bookPhone" class="form-control" required />
+        </div>
+        <div style="display:flex; gap:10px;">
+          <button type="submit" class="btn-primary" style="flex:1;">Жазылуды растау</button>
+          <button type="button" class="s-pill s-wa" style="border-radius:12px;" onclick="sendBookingToWhatsApp()">WhatsApp ↗</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- APPLE PAY ТӨЛЕМ ТЕРЕЗЕСІ -->
+  <div class="modal-backdrop" id="applePayModal" onclick="if(event.target===this) closeModal('applePayModal')">
+    <div class="apple-pay-card">
+      <button type="button" class="modal-close" style="background:rgba(255,255,255,0.14);color:#FFFFFF;" onclick="closeModal('applePayModal')">✕</button>
+
+      <div id="applePayFormView">
+        <div class="apple-pay-header">
+          <div class="apple-pay-brand">
+            <span></span>
+            <span>Pay</span>
+          </div>
+          <span class="city-tag-pill" style="background:rgba(243,111,33,0.2);color:#F4B446;border-color:rgba(243,111,33,0.4);" id="applePayCityBadge">Филиал: Алматы</span>
+        </div>
+
+        <div class="wallet-card-preview">
+          <div class="wallet-card-top">
+            <span>ASPAN Wallet • Kaspi / Visa</span>
+            <span>Pay</span>
+          </div>
+          <div class="wallet-card-num">•••• •••• •••• 4829</div>
+          <div style="display:flex;justify-content:space-between;font-size:11px;color:#B8B0A6;">
+            <span>Алу қаласы: <strong style="color:#fff;" id="applePayCardCity">Алматы</strong></span>
+            <span>10% Бонус: <strong style="color:#F4B446;" id="applePayBonusPreview">0 ₸</strong></span>
+          </div>
+        </div>
+
+        <div class="wallet-summary-box" id="applePayItemsSummary"></div>
+
+        <button type="button" class="btn-apple-pay" onclick="confirmApplePayOrder()">
+          <span></span>
+          <span>Pay • <span id="applePayTotalBtn">0 ₸</span></span>
+        </button>
+      </div>
+
+      <div id="applePaySuccessView" class="pay-status-anim" style="display:none;">
+        <div class="pay-check-circle">✓</div>
+        <h3 style="font-size:20px;font-weight:800;margin-bottom:6px;">Төлем сәтті өтті!</h3>
+        <p style="font-size:13px;color:#C5C0B8;margin-bottom:14px;" id="applePaySuccessCityText">Тапсырыс рәсімделді</p>
+        <button type="button" class="btn-primary" style="width:100%;" onclick="closeModal('applePayModal')">Жабу</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ПІКІР ҚАЛДЫРУ ТЕРЕЗЕСІ -->
+  <div class="modal-backdrop" id="reviewModal" onclick="if(event.target===this) closeModal('reviewModal')">
+    <div class="modal-card">
+      <button type="button" class="modal-close" onclick="closeModal('reviewModal')">✕</button>
+      <h3 class="modal-title">Пікір қалдыру</h3>
+      <p class="modal-sub">Пікір қалдырған соң <strong>ASPAN-WAX</strong> промокоды беріледі</p>
+      <form onsubmit="submitReviewForm(event)">
+        <div class="form-group">
+          <label>Аты-жөніңіз</label>
+          <input type="text" id="revAuthor" class="form-control" required />
+        </div>
+        <div class="form-group">
+          <label>Баға</label>
+          <select id="revStars" class="form-control">
+            <option value="5">★★★★★ (5.0)</option>
+            <option value="4">★★★★☆ (4.0)</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Пікіріңіз</label>
+          <textarea id="revText" class="form-control" rows="3" required></textarea>
+        </div>
+        <button type="submit" class="btn-primary" style="width:100%;">Жіберу және промокод алу</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- TELEGRAM ТЕРЕЗЕСІ -->
+  <div class="modal-backdrop" id="telegramModal" onclick="if(event.target===this) closeModal('telegramModal')">
+    <div class="modal-card" style="background:#1C1C1C; color:#FFFFFF;">
+      <button type="button" class="modal-close" style="background:#333; color:#fff;" onclick="closeModal('telegramModal')">✕</button>
+      <h3 class="modal-title" style="color:#fff;">ASPAN Telegram Бот</h3>
+      <p class="modal-sub" style="color:#B8B8B8;">Жылдам жазылу, акциялар және бонус статусы @aspan_barbershop_bot арқылы.</p>
+      <a href="https://t.me/aspan_barbershop_bot" target="_blank" class="btn-primary" style="width:100%; background:#229ED9; box-shadow:none;">Telegram Ботқа өту ↗</a>
+    </div>
+  </div>
+
+  <!-- ВИДЕО ТЕРЕЗЕСІ -->
+  <div class="modal-backdrop" id="videoModal" onclick="if(event.target===this) closeVideoModal()">
+    <div class="modal-card" style="background:#1C1C1C; color:#FFFFFF; max-width:420px;">
+      <button type="button" class="modal-close" style="background:#333; color:#fff;" onclick="closeVideoModal()">✕</button>
+      <div style="display:flex; align-items:center; gap:10px; margin-bottom:12px;">
+        <img src="aspan-logo.jpg" style="width:32px; height:32px; border-radius:8px; object-fit:cover;" alt="ASPAN" />
+        <h3 class="modal-title" style="color:#fff; margin-bottom:0; font-size:18px;">ASPAN Barber Shop</h3>
+      </div>
+      <video id="barberVideoPlayer" controls playsinline style="width:100%; max-height:72vh; border-radius:14px; background:#000;" poster="2026-10-26_17-22-16.jpg">
+        <source src="video_1.mp4" type="video/mp4">
+        <source src="9.mp4" type="video/mp4">
+      </video>
+    </div>
+  </div>
+
+  <!-- СЕБЕТ ПАНЕЛІ -->
+  <div class="cart-drawer-backdrop" id="cartBackdrop" onclick="if(event.target===this) closeCart()">
+    <div class="cart-drawer">
+      <div>
+        <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px;">
+          <h3 style="font-size:22px; font-weight:800;">Себет</h3>
+          <button type="button" class="modal-close" style="position:static;" onclick="closeCart()">✕</button>
+        </div>
+        <div style="margin-bottom:14px;">
+          <span class="city-tag-pill" id="cartBranchBadge">Филиал: Алматы</span>
+        </div>
+      </div>
+      <div id="cartItemsContainer" style="flex:1; overflow-y:auto;"></div>
+      <div style="border-top:1px solid #EFEFEF; padding-top:16px; margin-top:16px;">
+        <div style="display:flex; justify-content:space-between; font-size:18px; font-weight:800; margin-bottom:14px;">
+          <span>Барлығы:</span>
+          <span id="cartTotal">0 ₸</span>
+        </div>
+        <button type="button" class="btn-apple-pay" style="background:#141416;color:#FFFFFF;font-size:14px;padding:13px 16px;" onclick="openApplePayCheckout()">
+          <span></span>
+          <span>Apple Pay арқылы төлеу</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toast">Хабарлама</div>
+
+  <script src="app.js"></script>
+</body>
+</html>
