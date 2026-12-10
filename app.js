@@ -893,13 +893,11 @@ function applyCityUI() {
   document.getElementById("branchMapIframe").src = city.mapUrl;
   document.getElementById("footerAddressNote").textContent = `© 2026 ASPAN Barber Shop • ${cityAddress}`;
 
-  const qrEl = document.getElementById("branchQrImg");
-  if (qrEl) {
-    const targetUrl = window.location.href.startsWith("http")
-      ? window.location.href
-      : "https://t.me/aspan_barbershop_bot";
-    qrEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(targetUrl)}`;
-  }
+ const qrEl = document.getElementById("branchQrImg");
+if (qrEl) {
+  const targetUrl = "https://t.me/aspan_barbershop_kz_bot";
+  qrEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(targetUrl)}`;
+}
 
   const cartBadge = document.getElementById("cartBranchBadge");
   if (cartBadge) cartBadge.textContent = `Филиал: ${cityName}`;
