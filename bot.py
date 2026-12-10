@@ -1,0 +1,400 @@
+import asyncio
+import os
+import re
+from datetime import datetime
+from aiogram import Bot, Dispatcher, F, Router
+from aiogram.filters import CommandStart
+from aiogram.fsm.context import FSMContext
+from aiogram.fsm.state import State, StatesGroup
+from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+import aiohttp
+
+router = Router()
+
+# Сайттағы 5 қала және әр қалаға тиесілі 4 барбер (барлығы 20 барбер)
+CITIES_DATA = {
+    "almaty": {
+        "name": "Алматы",
+        "address": "Алматы қ., Абай даңғылы, 40",
+        "barbers": [
+            "Асхат Төлеуов (Аға барбер)",
+            "Данияр Сәрсенов (Барбер)",
+            "Ерлан Болатұлы (Барбер)",
+            "Нұрсұлтан Әлімов (Тағылымдамашы)",
+        ],
+    },
+    "astana": {
+        "name": "Астана",
+        "address": "Астана қ., Мәңгілік Ел даңғылы, 24",
+        "barbers": [
+            "Темірлан Қайратов (Аға барбер)",
+            "Мақсат Нұрпейісов (Барбер)",
+            "Әлішер Жұмабеков (Барбер)",
+            "Санжар Оспанов (Тағылымдамашы)",
+        ],
+    },
+    "shymkent": {
+        "name": "Шымкент",
+        "address": "Шымкент қ., Тәуке хан даңғылы, 88",
+        "barbers": [
+            "Бағдат Тұрсынбаев (Аға барбер)",
+            "Бекзат Мұхтаров (Барбер)",
+            "Дәурен Кенжебаев (Барбер)",
+            "Жандос Сәдуақасов (Тағылымдамашы)",
+        ],
+    },
+    "aktau": {
+        "name": "Ақтау",
+        "address": "Ақтау қ., 14-шағынаудан, 32",
+        "barbers": [
+            "Айбек Досанов (Аға барбер)",
+            "Расул Құрманов (Барбер)",
+            "Тимур Есенов (Барбер)",
+            "Мирас Әбдіров (Тағылымдамашы)",
+        ],
+    },
+    "karaganda": {
+        "name": "Қарағанды",
+        "address": "Қарағанды қ., Бұқар жырау даңғылы, 50",
+        "barbers": [
+            "Нұрбол Қасымов (Аға барбер)",
+            "Әділет Төлегенов (Барбер)",
+            "Еркебұлан Сейітов (Барбер)",
+            "Серік Омаров (Тағылымдамашы)",
+        ],
+    },
+}
+
+SERVICES = [
+    "Ерлердің шаш қиюы",
+    "Сақалды сәндеу",
+    "Балалардың шаш қиюы",
+    "Әке мен баланың шаш қиюы",
+    "Ерлердің шаш қиюы + сақалды сәндеу",
+    "Бетті қыру",
+    "Балауызбен эпиляция: 1 аймақ",
+    "Ақ шашты камуфляждау",
+    "Корольдік қырыну (ыстық орамал)",
+    "Шаш пен сақалдың кешенді SPA күтімі",
+]
+
+TIME_SLOTS = ["10:00", "11:30", "13:00", "14:30", "16:00", "17:30", "19:00", "20:00"]
+
+BOOKINGS: list[dict] = []
+BACKEND_API_URL = os.getenv("BACKEND_API_URL", "http://127.0.0.1:8000/api/bookings")
+
+
+class BookingFlow(StatesGroup):
+    choosing_city = State()
+    choosing_service = State()
+    choosing_master = State()
+    choosing_time = State()
+    entering_contact = State()
+
+
+def kb_cities() -> InlineKeyboardMarkup:
+    rows = [
+        [InlineKeyboardButton(text=f"{info['name']} — {info['address']}", callback_data=f"city:{cid}")]
+        for cid, info in CITIES_DATA.items()
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def kb_services() -> InlineKeyboardMarkup:
+    rows = [
+        [InlineKeyboardButton(text=srv, callback_data=f"srv:{i}")]
+        for i, srv in enumerate(SERVICES)
+    ]
+    rows.append([InlineKeyboardButton(text="← Қаланы өзгерту", callback_data="restart")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def kb_masters(city_id: str) -> InlineKeyboardMarkup:
+    barbers = CITIES_DATA[city_id]["barbers"]
+    rows = [
+        [InlineKeyboardButton(text=b, callback_data=f"mst:{i}")]
+        for i, b in enumerate(barbers)
+    ]
+    rows.append([InlineKeyboardButton(text="← Қызметті өзгерту", callback_data="back:srv")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def kb_times() -> InlineKeyboardMarkup:
+    rows = [
+        [
+            InlineKeyboardButton(text=TIME_SLOTS[0], callback_data=f"tm:{TIME_SLOTS[0]}"),
+            InlineKeyboardButton(text=TIME_SLOTS[1], callback_data=f"tm:{TIME_SLOTS[1]}"),
+            InlineKeyboardButton(text=TIME_SLOTS[2], callback_data=f"tm:{TIME_SLOTS[2]}"),
+            InlineKeyboardButton(text=TIME_SLOTS[3], callback_data=f"tm:{TIME_SLOTS[3]}"),
+        ],
+        [
+            InlineKeyboardButton(text=TIME_SLOTS[4], callback_data=f"tm:{TIME_SLOTS[4]}"),
+            InlineKeyboardButton(text=TIME_SLOTS[5], callback_data=f"tm:{TIME_SLOTS[5]}"),
+            InlineKeyboardButton(text=TIME_SLOTS[6], callback_data=f"tm:{TIME_SLOTS[6]}"),
+            InlineKeyboardButton(text=TIME_SLOTS[7], callback_data=f"tm:{TIME_SLOTS[7]}"),
+        ],
+        [InlineKeyboardButton(text="← Шеберді өзгерту", callback_data="back:mst")],
+    ]
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def format_booking_summary(d: dict) -> str:
+    return (
+        "<b>ASPAN Barber Shop — Таңдалған деректер:</b>\n"
+        f"• Қала: <b>{d['city_name']}</b>\n"
+        f"• Мекенжай: {d['address']}\n"
+        f"• Қызмет: <b>{d['service']}</b>\n"
+        f"• Шебер: <b>{d['master']}</b>\n"
+        f"• Уақыты: <b>{d['time']}</b>"
+    )
+
+
+async def send_booking_to_site_backend(payload: dict) -> None:
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=2)) as session:
+            await session.post(BACKEND_API_URL, json=payload)
+    except Exception:
+        # Сайттың локальды сервері қосулы болмаса да бот үзілмей жұмыс істейді
+        pass
+
+
+@router.message(CommandStart())
+async def cmd_start(message: Message, state: FSMContext) -> None:
+    await state.clear()
+    await state.set_state(BookingFlow.choosing_city)
+    await message.answer(
+        "<b>ASPAN Barber Shop</b> онлайн жазылу ботына қош келдіңіз!\n\n"
+        "<b>1/4 қадам:</b> Қаланы таңдаңыз:",
+        parse_mode="HTML",
+        reply_markup=kb_cities(),
+    )
+
+
+@router.callback_query(F.data == "restart")
+async def cb_restart(callback: CallbackQuery, state: FSMContext) -> None:
+    await state.clear()
+    await state.set_state(BookingFlow.choosing_city)
+    await callback.message.edit_text(
+        "<b>1/4 қадам:</b> Қаланы таңдаңыз:",
+        parse_mode="HTML",
+        reply_markup=kb_cities(),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("city:"))
+async def cb_city(callback: CallbackQuery, state: FSMContext) -> None:
+    city_id = callback.data.split(":", 1)[1]
+    city_info = CITIES_DATA.get(city_id)
+    if not city_info:
+        await callback.answer("Қала табылмады", show_alert=True)
+        return
+
+    # Қала ауысқанда ескі қызмет, шебер және уақыт тазаланады
+    await state.set_data(
+        {
+            "city_id": city_id,
+            "city_name": city_info["name"],
+            "address": city_info["address"],
+            "service": None,
+            "master": None,
+            "time": None,
+        }
+    )
+    await state.set_state(BookingFlow.choosing_service)
+    await callback.message.edit_text(
+        f"Қала: <b>{city_info['name']}</b> ({city_info['address']})\n\n"
+        "<b>2/4 қадам:</b> Қызметті таңдаңыз:",
+        parse_mode="HTML",
+        reply_markup=kb_services(),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "back:srv")
+async def cb_back_srv(callback: CallbackQuery, state: FSMContext) -> None:
+    data = await state.get_data()
+    if not data.get("city_id"):
+        await cb_restart(callback, state)
+        return
+    await state.update_data(service=None, master=None, time=None)
+    await state.set_state(BookingFlow.choosing_service)
+    await callback.message.edit_text(
+        f"Қала: <b>{data['city_name']}</b>\n\n<b>2/4 қадам:</b> Қызметті таңдаңыз:",
+        parse_mode="HTML",
+        reply_markup=kb_services(),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("srv:"))
+async def cb_service(callback: CallbackQuery, state: FSMContext) -> None:
+    data = await state.get_data()
+    city_id = data.get("city_id")
+    if not city_id or city_id not in CITIES_DATA:
+        await cb_restart(callback, state)
+        return
+
+    idx = int(callback.data.split(":", 1)[1])
+    if idx < 0 or idx >= len(SERVICES):
+        await callback.answer("Қызмет табылмады", show_alert=True)
+        return
+
+    service = SERVICES[idx]
+    await state.update_data(service=service, master=None, time=None)
+    await state.set_state(BookingFlow.choosing_master)
+    await callback.message.edit_text(
+        f"Қала: <b>{data['city_name']}</b>\n"
+        f"Қызмет: <b>{service}</b>\n\n"
+        "<b>3/4 қадам:</b> Шеберді таңдаңыз:",
+        parse_mode="HTML",
+        reply_markup=kb_masters(city_id),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data == "back:mst")
+async def cb_back_mst(callback: CallbackQuery, state: FSMContext) -> None:
+    data = await state.get_data()
+    if not data.get("city_id") or not data.get("service"):
+        await cb_restart(callback, state)
+        return
+    await state.update_data(master=None, time=None)
+    await state.set_state(BookingFlow.choosing_master)
+    await callback.message.edit_text(
+        f"Қала: <b>{data['city_name']}</b>\n"
+        f"Қызмет: <b>{data['service']}</b>\n\n"
+        "<b>3/4 қадам:</b> Шеберді таңдаңыз:",
+        parse_mode="HTML",
+        reply_markup=kb_masters(data["city_id"]),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("mst:"))
+async def cb_master(callback: CallbackQuery, state: FSMContext) -> None:
+    data = await state.get_data()
+    city_id = data.get("city_id")
+    service = data.get("service")
+    if not city_id or not service:
+        await cb_restart(callback, state)
+        return
+
+    barbers = CITIES_DATA[city_id]["barbers"]
+    idx = int(callback.data.split(":", 1)[1])
+    if idx < 0 or idx >= len(barbers):
+        await callback.answer("Шебер табылмады", show_alert=True)
+        return
+
+    master = barbers[idx]
+    await state.update_data(master=master, time=None)
+    await state.set_state(BookingFlow.choosing_time)
+    await callback.message.edit_text(
+        f"Қала: <b>{data['city_name']}</b>\n"
+        f"Қызмет: <b>{service}</b>\n"
+        f"Шебер: <b>{master}</b>\n\n"
+        "<b>4/4 қадам:</b> Уақытты таңдаңыз:",
+        parse_mode="HTML",
+        reply_markup=kb_times(),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("tm:"))
+async def cb_time(callback: CallbackQuery, state: FSMContext) -> None:
+    data = await state.get_data()
+    chosen_time = callback.data.split(":", 1)[1]
+
+    if not data.get("city_id"):
+        await cb_restart(callback, state)
+        return
+    if not data.get("service"):
+        await state.set_state(BookingFlow.choosing_service)
+        await callback.message.edit_text("Алдымен қызметті таңдаңыз:", reply_markup=kb_services())
+        await callback.answer()
+        return
+    if not data.get("master"):
+        await state.set_state(BookingFlow.choosing_master)
+        await callback.message.edit_text("Алдымен шеберді таңдаңыз:", reply_markup=kb_masters(data["city_id"]))
+        await callback.answer()
+        return
+    if chosen_time not in TIME_SLOTS:
+        await callback.answer("Уақыт қате таңдалды", show_alert=True)
+        return
+
+    await state.update_data(time=chosen_time)
+    updated = await state.get_data()
+    await state.set_state(BookingFlow.entering_contact)
+    await callback.message.edit_text(
+        f"{format_booking_summary(updated)}\n\n"
+        "Жазбаны растау үшін <b>Атыңызды және телефоныңызды</b> бір хабарламамен жазыңыз:\n"
+        "(мысалы: <i>Арман, +7 702 823 6736</i>)",
+        parse_mode="HTML",
+    )
+    await callback.answer()
+
+
+@router.message(BookingFlow.entering_contact)
+async def msg_contact(message: Message, state: FSMContext) -> None:
+    text = (message.text or "").strip()
+    phone_match = re.search(r"\+?\d[\d\s\-()]{8,16}\d", text)
+
+    if not phone_match:
+        await message.answer(
+            "Телефон нөмірі табылмады. Мына үлгімен қайта жазыңыз:\n"
+            "<i>Арман, +7 702 823 6736</i>",
+            parse_mode="HTML",
+        )
+        return
+
+    phone = re.sub(r"[^\d+]", "", phone_match.group(0))
+    name_part = text[: phone_match.start()].strip(" ,;-")
+    if not name_part:
+        name_part = text[phone_match.end() :].strip(" ,;-") or "Қонақ клиент"
+
+    data = await state.get_data()
+    if not all(data.get(k) for k in ("city_id", "city_name", "address", "service", "master", "time")):
+        await cmd_start(message, state)
+        return
+
+    booking_record = {
+        "id": int(datetime.now().timestamp() * 1000),
+        "cityId": data["city_id"],
+        "city": data["city_name"],
+        "address": data["address"],
+        "user": name_part,
+        "username": message.from_user.username if (message.from_user and message.from_user.username) else name_part,
+        "phone": phone,
+        "service": data["service"],
+        "master": data["master"],
+        "date": datetime.now().strftime("%Y-%m-%d"),
+        "time": data["time"],
+        "status": "Расталды (TG Бот)",
+    }
+    BOOKINGS.append(booking_record)
+    await send_booking_to_site_backend(booking_record)
+
+    await state.clear()
+    await message.answer(
+        "✅ <b>Жазба сәтті рәсімделді!</b>\n\n"
+        f"{format_booking_summary(data)}\n"
+        f"• Аты: <b>{name_part}</b>\n"
+        f"• Телефон: <b>{phone}</b>\n\n"
+        "Жаңа жазба бастау үшін /start басыңыз.",
+        parse_mode="HTML",
+    )
+
+
+async def main() -> None:
+    token = os.getenv("BOT_TOKEN", "").strip()
+    if not token:
+        raise RuntimeError("BOT_TOKEN орнатыңыз: $env:BOT_TOKEN='СІЗДІҢ_ТОКЕН'")
+
+    bot = Bot(token=token)
+    dp = Dispatcher()
+    dp.include_router(router)
+    await dp.start_polling(bot)
+
+
+if __name__ == "__main__":
+    asyncio.run(main())
