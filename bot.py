@@ -81,8 +81,7 @@ SERVICES = [
 TIME_SLOTS = ["10:00", "11:30", "13:00", "14:30", "16:00", "17:30", "19:00", "20:00"]
 
 BOOKINGS: list[dict] = []
-BACKEND_API_URL = os.getenv("BACKEND_API_URL", "http://127.0.0.1:8000/api/bookings")
-
+BACKEND_API_URL = os.getenv("BACKEND_API_URL", "https://aspan-barbershop-kz.onrender.com/api/bookings")
 
 class BookingFlow(StatesGroup):
     choosing_city = State()
@@ -151,13 +150,13 @@ def format_booking_summary(d: dict) -> str:
 
 async def send_booking_to_site_backend(payload: dict) -> None:
     try:
-        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=2)) as session:
-            await session.post(BACKEND_API_URL, json=payload)
-    except Exception:
-        # Сайттың локальды сервері қосулы болмаса да бот үзілмей жұмыс істейді
-        pass
-
-
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
+            async with session.post(BACKEND_API_URL, json=payload) as resp:
+                if resp.status not in (200, 201):
+                    print(f"Backend booking sync status: {resp.status}")
+    except Exception as exc:
+        # Сайттың сервері қолжетімсіз болса да бот үзілмей жұмыс істейді
+        print(f"Backend booking sync error: {exc}")
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext) -> None:
     await state.clear()
