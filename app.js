@@ -2050,8 +2050,7 @@ updateFloatingWidgetsVisibility();
 setInterval(updateOpenClosedStatus, 60000);
 
 // === СЕРВЕРМЕН (TELEGRAM БОТПЕН) АВТО-СИНХРОНДАУ ===
-const BACKEND_API_URL = "http://127.0.0.1:8000/api/bookings";
-
+const BACKEND_API_URL = "https://aspan-barbershop-kz.onrender.com/api/bookings";
 async function syncBookingsFromServer() {
   try {
     const res = await fetch(BACKEND_API_URL);
