@@ -1,17 +1,17 @@
 function escapeHtml(str) {
   return String(str ?? "")
-    .replace(/&/g, "&")
-    .replace(/</g, "<")
-    .replace(/>/g, ">")
-    .replace(/"/g, """)
-    .replace(/'/g, "'");
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
 }
 
 function escapeJsStr(str) {
   return String(str ?? "")
     .replace(/\\/g, "\\\\")
     .replace(/'/g, "\\'")
-    .replace(/"/g, """)
+    .replace(/"/g, "&quot;")
     .replace(/\n/g, "\\n")
     .replace(/\r/g, "");
 }
@@ -893,11 +893,11 @@ function applyCityUI() {
   document.getElementById("branchMapIframe").src = city.mapUrl;
   document.getElementById("footerAddressNote").textContent = `© 2026 ASPAN Barber Shop • ${cityAddress}`;
 
-  const qrEl = document.getElementById("branchQrImg");
-  if (qrEl) {
-    const targetUrl = "https://t.me/aspan_barbershop_kz_bot";
-    qrEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(targetUrl)}`;
-  }
+ const qrEl = document.getElementById("branchQrImg");
+if (qrEl) {
+  const targetUrl = "https://t.me/aspan_barbershop_kz_bot";
+  qrEl.src = `https://api.qrserver.com/v1/create-qr-code/?size=160x160&data=${encodeURIComponent(targetUrl)}`;
+}
 
   const cartBadge = document.getElementById("cartBranchBadge");
   if (cartBadge) cartBadge.textContent = `Филиал: ${cityName}`;
@@ -1229,10 +1229,7 @@ function populateBookingMastersForCity(cityId) {
     `<option value="Аға барбер">${currentLang === "ru" ? "Старший барбер" : "Аға барбер"}</option>`,
     `<option value="Барбер">${currentLang === "ru" ? "Барбер" : "Барбер"}</option>`,
     `<option value="Тағылымдамашы">${currentLang === "ru" ? "Стажёр" : "Тағылымдамашы"}</option>`,
-    ...city.barbers.map(b => {
-      const labelSuffix = `${b.name} (${currentLang === "ru" ? b.tierRu : b.tierKk})`;
-      return `<option value="${escapeHtml(labelSuffix)}">${escapeHtml(labelSuffix)}</option>`;
-    })
+    ...city.barbers.map(b => `<option value="${escapeHtml(b.name)}">${escapeHtml(b.name)} (${escapeHtml(currentLang === "ru" ? b.tierRu : b.tierKk)})</option>`)
   ].join("");
 
   ["bookMaster", "tgBookMaster"].forEach(id => {
@@ -1264,10 +1261,8 @@ function openBooking(serviceName, masterName, explicitCityId) {
 
   const masterSelect = document.getElementById("bookMaster");
   if (masterName) {
-    const targetNorm = normalizeMasterName(masterName);
     for (let i = 0; i < masterSelect.options.length; i++) {
-      const optVal = masterSelect.options[i].value;
-      if (optVal === masterName || normalizeMasterName(optVal) === targetNorm) {
+      if (masterSelect.options[i].value === masterName) {
         masterSelect.selectedIndex = i;
         break;
       }
@@ -1289,74 +1284,39 @@ function openBooking(serviceName, masterName, explicitCityId) {
   document.getElementById("bookingModal").classList.add("active");
 }
 
-function normalizeMasterName(name) {
-  return String(name || "")
-    .replace(/\s*\([^)]*\)\s*/g, " ")
-    .replace(/\s+/g, " ")
-    .trim()
-    .toLowerCase();
-}
-
-function isSlotBookedForSelection(booking, city, dateVal, selectedMaster) {
-  if (!booking || !dateVal) return false;
-  const st = String(booking.status || "").toLowerCase();
-  if (st.includes("бас тартылды") || st.includes("отмен") || st.includes("жойыл")) {
-    return false;
-  }
-  if (booking.date !== dateVal) return false;
-
-  const sameCity =
-    (booking.cityId && booking.cityId === city.id) ||
-    booking.city === city.nameKk ||
-    booking.city === city.nameRu;
-  if (!sameCity) return false;
-
-  if (!selectedMaster || selectedMaster === "Кез келген шебер") {
-    return true;
-  }
-
-  const normSelected = normalizeMasterName(selectedMaster);
-  const normBookingMaster = normalizeMasterName(booking.master);
-  return (
-    normBookingMaster === normSelected ||
-    normBookingMaster.includes(normSelected) ||
-    normSelected.includes(normBookingMaster)
-  );
-}
-
 function renderTimeSlots() {
   const slots = ["10:00", "11:30", "13:00", "14:30", "16:00", "17:30", "19:00", "20:00"];
-  const dateEl = document.getElementById("bookDate");
-  const masterEl = document.getElementById("bookMaster");
-  const grid = document.getElementById("timeSlotsGrid");
-  if (!dateEl || !masterEl || !grid) return;
-
-  const dateVal = dateEl.value;
-  const selectedMaster = masterEl.value;
+  const dateVal = document.getElementById("bookDate").value;
+  const selectedMaster = document.getElementById("bookMaster").value;
   const city = getCityObj(activeBookingCityId);
 
   const takenTimes = appState.bookings
-    .filter(b => isSlotBookedForSelection(b, city, dateVal, selectedMaster))
+    .filter(b => {
+      if (b.status === "Бас тартылды" || b.status === "Отменено") return false;
+      const sameDate = b.date === dateVal;
+      const sameCity = (b.cityId === city.id || b.city === city.nameKk);
+      if (!sameDate || !sameCity) return false;
+      if (selectedMaster === "Кез келген шебер") return false;
+      return b.master === selectedMaster;
+    })
     .map(b => b.time);
 
   const timeInput = document.getElementById("bookTime");
-  let currentSelected = timeInput ? timeInput.value : "";
+  let currentSelected = timeInput.value;
   if (!currentSelected || takenTimes.includes(currentSelected)) {
     const firstFree = slots.find(t => !takenTimes.includes(t));
-    if (firstFree && timeInput) {
+    if (firstFree) {
       currentSelected = firstFree;
       timeInput.value = firstFree;
     }
   }
 
-  grid.innerHTML = slots
-    .map(t => {
-      const isTaken = takenTimes.includes(t);
-      const isSel = currentSelected === t && !isTaken;
-      const label = isTaken ? `⛔ ${t}` : t;
-      return `<button type="button" class="slot-btn ${isSel ? "selected" : ""}" ${isTaken ? "disabled" : ""} onclick="selectTimeSlot('${t}')">${label}</button>`;
-    })
-    .join("");
+  const grid = document.getElementById("timeSlotsGrid");
+  grid.innerHTML = slots.map(t => {
+    const isTaken = takenTimes.includes(t);
+    const isSel = currentSelected === t && !isTaken;
+    return `<button type="button" class="slot-btn ${isSel ? "selected" : ""}" ${isTaken ? "disabled" : ""} onclick="selectTimeSlot('${t}')">${t}</button>`;
+  }).join("");
 }
 
 function selectTimeSlot(t) {
@@ -1389,7 +1349,6 @@ function submitBooking(e) {
     status: "Расталды"
   });
   saveAppState();
-  renderTimeSlots();
   closeModal("bookingModal");
   showToast(currentLang === "ru"
     ? `Вы записаны! Филиал: ${city.nameRu}, ${date} (${time})`
@@ -2090,7 +2049,6 @@ setInterval(updateOpenClosedStatus, 60000);
 
 // === СЕРВЕРМЕН (TELEGRAM БОТПЕН) АВТО-СИНХРОНДАУ ===
 const BACKEND_API_URL = "https://aspan-barbershop-kz.onrender.com/api/bookings";
-
 async function syncBookingsFromServer() {
   try {
     const res = await fetch(BACKEND_API_URL);
@@ -2107,8 +2065,8 @@ async function syncBookingsFromServer() {
         changed = true;
       } else {
         const localItem = appState.bookings.find(b => String(b.id) === String(sb.id));
-        if (localItem && (localItem.status !== sb.status || localItem.date !== sb.date || localItem.time !== sb.time)) {
-          Object.assign(localItem, sb);
+        if (localItem && localItem.status !== sb.status) {
+          localItem.status = sb.status;
           changed = true;
         }
       }
@@ -2116,9 +2074,6 @@ async function syncBookingsFromServer() {
 
     if (changed) {
       saveAppState();
-      if (document.getElementById("bookingModal")?.classList.contains("active")) {
-        renderTimeSlots();
-      }
       if (document.getElementById("cabinetPageView")?.style.display === "block") {
         openCabinetPage();
       }
@@ -2131,7 +2086,6 @@ async function syncBookingsFromServer() {
 const _origSubmitBooking = submitBooking;
 submitBooking = async function (e) {
   _origSubmitBooking(e);
-  renderTimeSlots();
   const latest = appState.bookings[0];
   if (latest) {
     try {
