@@ -97,6 +97,21 @@ class BookingFlow(StatesGroup):
     entering_contact = State()
 
 
+def _normalize_master(name: object) -> str:
+    """Алып тастаймыз жақшадағы рөлді және артық бос орындарды салыстыру үшін."""
+    s = str(name or "").strip().lower()
+    s = re.sub(r"\([^)]*\)", "", s)
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def _normalize_time(t: object) -> str:
+    s = str(t or "").strip()
+    m = re.match(r"^(\d{1,2}):(\d{2})$", s)
+    if m:
+        return f"{int(m.group(1)):02d}:{m.group(2)}"
+    return s
+
+
 def get_available_dates(days_count: int = DAYS_COUNT) -> list[tuple[str, str]]:
     today = datetime.now().date()
     result: list[tuple[str, str]] = []
@@ -122,6 +137,15 @@ def _is_cancelled_status(status: object) -> bool:
 
 async def get_booked_times_for_day(city_id: str, master: str, date_str: str) -> set[str]:
     booked: set[str] = set()
+    target_master = _normalize_master(master)
+    target_city_name = CITIES_DATA.get(city_id, {}).get("name", "").lower()
+
+    def _matches_city(b: dict) -> bool:
+        b_city_id = str(b.get("cityId") or "").strip().lower()
+        b_city = str(b.get("city") or "").strip().lower()
+        if not b_city_id and not b_city:
+            return True
+        return b_city_id == city_id.lower() or (target_city_name and b_city == target_city_name)
 
     # 1. Бэкендтегі /api/bookings тізімінен аламыз
     try:
@@ -134,26 +158,26 @@ async def get_booked_times_for_day(city_id: str, master: str, date_str: str) -> 
                             if not isinstance(b, dict):
                                 continue
                             if (
-                                b.get("master") == master
-                                and b.get("date") == date_str
-                                and (not b.get("cityId") or b.get("cityId") == city_id)
+                                _normalize_master(b.get("master")) == target_master
+                                and str(b.get("date") or "").strip() == date_str
+                                and _matches_city(b)
                                 and not _is_cancelled_status(b.get("status"))
                                 and b.get("time")
                             ):
-                                booked.add(str(b["time"]))
+                                booked.add(_normalize_time(b["time"]))
     except Exception as exc:
         print(f"Backend booked slots fetch error: {exc}")
 
     # 2. Жергілікті BOOKINGS тізімінен де тексереміз
     for b in BOOKINGS:
         if (
-            b.get("master") == master
-            and b.get("date") == date_str
-            and b.get("cityId") == city_id
+            _normalize_master(b.get("master")) == target_master
+            and str(b.get("date") or "").strip() == date_str
+            and _matches_city(b)
             and not _is_cancelled_status(b.get("status"))
             and b.get("time")
         ):
-            booked.add(str(b["time"]))
+            booked.add(_normalize_time(b["time"]))
 
     return booked
 
@@ -199,10 +223,11 @@ def kb_dates() -> InlineKeyboardMarkup:
 
 
 def kb_times(booked_times: set[str] | None = None) -> InlineKeyboardMarkup:
-    booked = booked_times or set()
+    booked = {_normalize_time(t) for t in (booked_times or set())}
 
     def make_slot_btn(slot: str) -> InlineKeyboardButton:
-        if slot in booked:
+        norm = _normalize_time(slot)
+        if norm in booked:
             return InlineKeyboardButton(text=f"⛔ {slot}", callback_data=f"busy:{slot}")
         return InlineKeyboardButton(text=slot, callback_data=f"tm:{slot}")
 
@@ -236,15 +261,17 @@ def format_booking_summary(d: dict) -> str:
     )
 
 
-async def send_booking_to_site_backend(payload: dict) -> None:
+async def send_booking_to_site_backend(payload: dict) -> tuple[bool, int | None]:
     try:
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=15)) as session:
             async with session.post(BACKEND_API_URL, json=payload) as resp:
-                if resp.status not in (200, 201):
-                    print(f"Backend booking sync status: {resp.status}")
+                if resp.status in (200, 201):
+                    return True, resp.status
+                print(f"Backend booking sync status: {resp.status}")
+                return False, resp.status
     except Exception as exc:
-        # Сайттың сервері қолжетімсіз болса да бот үзілмей жұмыс істейді
         print(f"Backend booking sync error: {exc}")
+        return False, None
 
 
 @router.message(CommandStart())
@@ -461,7 +488,7 @@ async def cb_busy_slot(callback: CallbackQuery) -> None:
 @router.callback_query(F.data.startswith("tm:"))
 async def cb_time(callback: CallbackQuery, state: FSMContext) -> None:
     data = await state.get_data()
-    chosen_time = callback.data.split(":", 1)[1]
+    chosen_time = _normalize_time(callback.data.split(":", 1)[1])
 
     if not data.get("city_id"):
         await cb_restart(callback, state)
@@ -485,7 +512,6 @@ async def cb_time(callback: CallbackQuery, state: FSMContext) -> None:
         await callback.answer("Уақыт қате таңдалды", show_alert=True)
         return
 
-    # Қайта тексеру: соңғы сәтте басқа біреу бұл слотты алып үлгермеді ме
     booked_times = await get_booked_times_for_day(data["city_id"], data["master"], data["date"])
     if chosen_time in booked_times:
         await callback.message.edit_text(
@@ -535,6 +561,21 @@ async def msg_contact(message: Message, state: FSMContext) -> None:
         await cmd_start(message, state)
         return
 
+    norm_time = _normalize_time(data["time"])
+
+    # Финалдық тексеру: коннект кезінде слот бос емес болып кетпеді ме
+    booked_times = await get_booked_times_for_day(data["city_id"], data["master"], data["date"])
+    if norm_time in booked_times:
+        await state.update_data(time=None)
+        await state.set_state(BookingFlow.choosing_time)
+        await message.answer(
+            f"⛔ Кешіріңіз, <b>{data['date']}</b> күні <b>{norm_time}</b> уақытын басқа клиент алып қойды.\n\n"
+            "<b>5/5 қадам:</b> Басқа бос уақытты таңдаңыз:",
+            parse_mode="HTML",
+            reply_markup=kb_times(booked_times),
+        )
+        return
+
     booking_record = {
         "id": int(datetime.now().timestamp() * 1000),
         "cityId": data["city_id"],
@@ -546,12 +587,24 @@ async def msg_contact(message: Message, state: FSMContext) -> None:
         "service": data["service"],
         "master": data["master"],
         "date": data["date"],
-        "time": data["time"],
+        "time": norm_time,
         "status": "Расталды (TG Бот)",
     }
-    BOOKINGS.append(booking_record)
-    await send_booking_to_site_backend(booking_record)
 
+    ok, status_code = await send_booking_to_site_backend(booking_record)
+    if not ok and status_code == 409:
+        booked_times = await get_booked_times_for_day(data["city_id"], data["master"], data["date"])
+        booked_times.add(norm_time)
+        await state.update_data(time=None)
+        await state.set_state(BookingFlow.choosing_time)
+        await message.answer(
+            f"⛔ Серверде <b>{norm_time}</b> уақыты бос емес екені анықталды. Басқа уақыт таңдаңыз:",
+            parse_mode="HTML",
+            reply_markup=kb_times(booked_times),
+        )
+        return
+
+    BOOKINGS.append(booking_record)
     await state.clear()
     await message.answer(
         "✅ <b>Жазба сәтті рәсімделді!</b>\n\n"
