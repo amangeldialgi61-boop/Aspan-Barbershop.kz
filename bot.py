@@ -1,7 +1,7 @@
 import asyncio
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from aiogram import Bot, Dispatcher, F, Router
 from aiogram.filters import CommandStart
 from aiogram.fsm.context import FSMContext
@@ -79,16 +79,83 @@ SERVICES = [
 ]
 
 TIME_SLOTS = ["10:00", "11:30", "13:00", "14:30", "16:00", "17:30", "19:00", "20:00"]
+DAYS_COUNT = 7
+WEEKDAYS_KK = ["Дс", "Сс", "Ср", "Бс", "Жм", "Сб", "Жк"]
 
 BOOKINGS: list[dict] = []
-BACKEND_API_URL = os.getenv("BACKEND_API_URL", "https://aspan-barbershop-kz.onrender.com/api/bookings")
+BACKEND_API_URL = os.getenv(
+    "BACKEND_API_URL", "https://aspan-barbershop-kz.onrender.com/api/bookings"
+)
+
 
 class BookingFlow(StatesGroup):
     choosing_city = State()
     choosing_service = State()
     choosing_master = State()
+    choosing_date = State()
     choosing_time = State()
     entering_contact = State()
+
+
+def get_available_dates(days_count: int = DAYS_COUNT) -> list[tuple[str, str]]:
+    today = datetime.now().date()
+    result: list[tuple[str, str]] = []
+    for offset in range(days_count):
+        d = today + timedelta(days=offset)
+        iso_date = d.strftime("%Y-%m-%d")
+        short_dm = d.strftime("%d.%m")
+        wd = WEEKDAYS_KK[d.weekday()]
+        if offset == 0:
+            label = f"Бүгін ({short_dm}, {wd})"
+        elif offset == 1:
+            label = f"Ертең ({short_dm}, {wd})"
+        else:
+            label = f"{short_dm} ({wd})"
+        result.append((iso_date, label))
+    return result
+
+
+def _is_cancelled_status(status: object) -> bool:
+    s = str(status or "").lower()
+    return any(word in s for word in ("бас тартылды", "отмен", "жойыл", "cancel"))
+
+
+async def get_booked_times_for_day(city_id: str, master: str, date_str: str) -> set[str]:
+    booked: set[str] = set()
+
+    # 1. Бэкендтегі /api/bookings тізімінен аламыз
+    try:
+        async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=10)) as session:
+            async with session.get(BACKEND_API_URL) as resp:
+                if resp.status == 200:
+                    items = await resp.json()
+                    if isinstance(items, list):
+                        for b in items:
+                            if not isinstance(b, dict):
+                                continue
+                            if (
+                                b.get("master") == master
+                                and b.get("date") == date_str
+                                and (not b.get("cityId") or b.get("cityId") == city_id)
+                                and not _is_cancelled_status(b.get("status"))
+                                and b.get("time")
+                            ):
+                                booked.add(str(b["time"]))
+    except Exception as exc:
+        print(f"Backend booked slots fetch error: {exc}")
+
+    # 2. Жергілікті BOOKINGS тізімінен де тексереміз
+    for b in BOOKINGS:
+        if (
+            b.get("master") == master
+            and b.get("date") == date_str
+            and b.get("cityId") == city_id
+            and not _is_cancelled_status(b.get("status"))
+            and b.get("time")
+        ):
+            booked.add(str(b["time"]))
+
+    return booked
 
 
 def kb_cities() -> InlineKeyboardMarkup:
@@ -118,21 +185,41 @@ def kb_masters(city_id: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
-def kb_times() -> InlineKeyboardMarkup:
+def kb_dates() -> InlineKeyboardMarkup:
+    dates = get_available_dates()
+    rows: list[list[InlineKeyboardButton]] = []
+    for i in range(0, len(dates), 2):
+        pair = [
+            InlineKeyboardButton(text=label, callback_data=f"dt:{iso_date}")
+            for iso_date, label in dates[i : i + 2]
+        ]
+        rows.append(pair)
+    rows.append([InlineKeyboardButton(text="← Шеберді өзгерту", callback_data="back:mst")])
+    return InlineKeyboardMarkup(inline_keyboard=rows)
+
+
+def kb_times(booked_times: set[str] | None = None) -> InlineKeyboardMarkup:
+    booked = booked_times or set()
+
+    def make_slot_btn(slot: str) -> InlineKeyboardButton:
+        if slot in booked:
+            return InlineKeyboardButton(text=f"⛔ {slot}", callback_data=f"busy:{slot}")
+        return InlineKeyboardButton(text=slot, callback_data=f"tm:{slot}")
+
     rows = [
         [
-            InlineKeyboardButton(text=TIME_SLOTS[0], callback_data=f"tm:{TIME_SLOTS[0]}"),
-            InlineKeyboardButton(text=TIME_SLOTS[1], callback_data=f"tm:{TIME_SLOTS[1]}"),
-            InlineKeyboardButton(text=TIME_SLOTS[2], callback_data=f"tm:{TIME_SLOTS[2]}"),
-            InlineKeyboardButton(text=TIME_SLOTS[3], callback_data=f"tm:{TIME_SLOTS[3]}"),
+            make_slot_btn(TIME_SLOTS[0]),
+            make_slot_btn(TIME_SLOTS[1]),
+            make_slot_btn(TIME_SLOTS[2]),
+            make_slot_btn(TIME_SLOTS[3]),
         ],
         [
-            InlineKeyboardButton(text=TIME_SLOTS[4], callback_data=f"tm:{TIME_SLOTS[4]}"),
-            InlineKeyboardButton(text=TIME_SLOTS[5], callback_data=f"tm:{TIME_SLOTS[5]}"),
-            InlineKeyboardButton(text=TIME_SLOTS[6], callback_data=f"tm:{TIME_SLOTS[6]}"),
-            InlineKeyboardButton(text=TIME_SLOTS[7], callback_data=f"tm:{TIME_SLOTS[7]}"),
+            make_slot_btn(TIME_SLOTS[4]),
+            make_slot_btn(TIME_SLOTS[5]),
+            make_slot_btn(TIME_SLOTS[6]),
+            make_slot_btn(TIME_SLOTS[7]),
         ],
-        [InlineKeyboardButton(text="← Шеберді өзгерту", callback_data="back:mst")],
+        [InlineKeyboardButton(text="← Күнді өзгерту", callback_data="back:dt")],
     ]
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
@@ -144,6 +231,7 @@ def format_booking_summary(d: dict) -> str:
         f"• Мекенжай: {d['address']}\n"
         f"• Қызмет: <b>{d['service']}</b>\n"
         f"• Шебер: <b>{d['master']}</b>\n"
+        f"• Күні: <b>{d['date']}</b>\n"
         f"• Уақыты: <b>{d['time']}</b>"
     )
 
@@ -157,13 +245,15 @@ async def send_booking_to_site_backend(payload: dict) -> None:
     except Exception as exc:
         # Сайттың сервері қолжетімсіз болса да бот үзілмей жұмыс істейді
         print(f"Backend booking sync error: {exc}")
+
+
 @router.message(CommandStart())
 async def cmd_start(message: Message, state: FSMContext) -> None:
     await state.clear()
     await state.set_state(BookingFlow.choosing_city)
     await message.answer(
         "<b>ASPAN Barber Shop</b> онлайн жазылу ботына қош келдіңіз!\n\n"
-        "<b>1/4 қадам:</b> Қаланы таңдаңыз:",
+        "<b>1/5 қадам:</b> Қаланы таңдаңыз:",
         parse_mode="HTML",
         reply_markup=kb_cities(),
     )
@@ -174,7 +264,7 @@ async def cb_restart(callback: CallbackQuery, state: FSMContext) -> None:
     await state.clear()
     await state.set_state(BookingFlow.choosing_city)
     await callback.message.edit_text(
-        "<b>1/4 қадам:</b> Қаланы таңдаңыз:",
+        "<b>1/5 қадам:</b> Қаланы таңдаңыз:",
         parse_mode="HTML",
         reply_markup=kb_cities(),
     )
@@ -189,7 +279,6 @@ async def cb_city(callback: CallbackQuery, state: FSMContext) -> None:
         await callback.answer("Қала табылмады", show_alert=True)
         return
 
-    # Қала ауысқанда ескі қызмет, шебер және уақыт тазаланады
     await state.set_data(
         {
             "city_id": city_id,
@@ -197,13 +286,14 @@ async def cb_city(callback: CallbackQuery, state: FSMContext) -> None:
             "address": city_info["address"],
             "service": None,
             "master": None,
+            "date": None,
             "time": None,
         }
     )
     await state.set_state(BookingFlow.choosing_service)
     await callback.message.edit_text(
         f"Қала: <b>{city_info['name']}</b> ({city_info['address']})\n\n"
-        "<b>2/4 қадам:</b> Қызметті таңдаңыз:",
+        "<b>2/5 қадам:</b> Қызметті таңдаңыз:",
         parse_mode="HTML",
         reply_markup=kb_services(),
     )
@@ -216,10 +306,10 @@ async def cb_back_srv(callback: CallbackQuery, state: FSMContext) -> None:
     if not data.get("city_id"):
         await cb_restart(callback, state)
         return
-    await state.update_data(service=None, master=None, time=None)
+    await state.update_data(service=None, master=None, date=None, time=None)
     await state.set_state(BookingFlow.choosing_service)
     await callback.message.edit_text(
-        f"Қала: <b>{data['city_name']}</b>\n\n<b>2/4 қадам:</b> Қызметті таңдаңыз:",
+        f"Қала: <b>{data['city_name']}</b>\n\n<b>2/5 қадам:</b> Қызметті таңдаңыз:",
         parse_mode="HTML",
         reply_markup=kb_services(),
     )
@@ -240,12 +330,12 @@ async def cb_service(callback: CallbackQuery, state: FSMContext) -> None:
         return
 
     service = SERVICES[idx]
-    await state.update_data(service=service, master=None, time=None)
+    await state.update_data(service=service, master=None, date=None, time=None)
     await state.set_state(BookingFlow.choosing_master)
     await callback.message.edit_text(
         f"Қала: <b>{data['city_name']}</b>\n"
         f"Қызмет: <b>{service}</b>\n\n"
-        "<b>3/4 қадам:</b> Шеберді таңдаңыз:",
+        "<b>3/5 қадам:</b> Шеберді таңдаңыз:",
         parse_mode="HTML",
         reply_markup=kb_masters(city_id),
     )
@@ -258,12 +348,12 @@ async def cb_back_mst(callback: CallbackQuery, state: FSMContext) -> None:
     if not data.get("city_id") or not data.get("service"):
         await cb_restart(callback, state)
         return
-    await state.update_data(master=None, time=None)
+    await state.update_data(master=None, date=None, time=None)
     await state.set_state(BookingFlow.choosing_master)
     await callback.message.edit_text(
         f"Қала: <b>{data['city_name']}</b>\n"
         f"Қызмет: <b>{data['service']}</b>\n\n"
-        "<b>3/4 қадам:</b> Шеберді таңдаңыз:",
+        "<b>3/5 қадам:</b> Шеберді таңдаңыз:",
         parse_mode="HTML",
         reply_markup=kb_masters(data["city_id"]),
     )
@@ -286,17 +376,86 @@ async def cb_master(callback: CallbackQuery, state: FSMContext) -> None:
         return
 
     master = barbers[idx]
-    await state.update_data(master=master, time=None)
-    await state.set_state(BookingFlow.choosing_time)
+    await state.update_data(master=master, date=None, time=None)
+    await state.set_state(BookingFlow.choosing_date)
     await callback.message.edit_text(
         f"Қала: <b>{data['city_name']}</b>\n"
         f"Қызмет: <b>{service}</b>\n"
         f"Шебер: <b>{master}</b>\n\n"
-        "<b>4/4 қадам:</b> Уақытты таңдаңыз:",
+        "<b>4/5 қадам:</b> Күнді таңдаңыз:",
         parse_mode="HTML",
-        reply_markup=kb_times(),
+        reply_markup=kb_dates(),
     )
     await callback.answer()
+
+
+@router.callback_query(F.data == "back:dt")
+async def cb_back_dt(callback: CallbackQuery, state: FSMContext) -> None:
+    data = await state.get_data()
+    if not data.get("city_id") or not data.get("service") or not data.get("master"):
+        await cb_restart(callback, state)
+        return
+    await state.update_data(date=None, time=None)
+    await state.set_state(BookingFlow.choosing_date)
+    await callback.message.edit_text(
+        f"Қала: <b>{data['city_name']}</b>\n"
+        f"Қызмет: <b>{data['service']}</b>\n"
+        f"Шебер: <b>{data['master']}</b>\n\n"
+        "<b>4/5 қадам:</b> Күнді таңдаңыз:",
+        parse_mode="HTML",
+        reply_markup=kb_dates(),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("dt:"))
+async def cb_date(callback: CallbackQuery, state: FSMContext) -> None:
+    data = await state.get_data()
+    chosen_date = callback.data.split(":", 1)[1]
+    valid_dates = {iso_date for iso_date, _ in get_available_dates()}
+
+    if not data.get("city_id"):
+        await cb_restart(callback, state)
+        return
+    if not data.get("service"):
+        await state.set_state(BookingFlow.choosing_service)
+        await callback.message.edit_text("Алдымен қызметті таңдаңыз:", reply_markup=kb_services())
+        await callback.answer()
+        return
+    if not data.get("master"):
+        await state.set_state(BookingFlow.choosing_master)
+        await callback.message.edit_text("Алдымен шеберді таңдаңыз:", reply_markup=kb_masters(data["city_id"]))
+        await callback.answer()
+        return
+    if chosen_date not in valid_dates:
+        await callback.answer("Күн қате таңдалды", show_alert=True)
+        return
+
+    booked_times = await get_booked_times_for_day(data["city_id"], data["master"], chosen_date)
+    busy_text = ", ".join(sorted(booked_times)) if booked_times else "жоқ (бәрі бос)"
+
+    await state.update_data(date=chosen_date, time=None)
+    await state.set_state(BookingFlow.choosing_time)
+    await callback.message.edit_text(
+        f"Қала: <b>{data['city_name']}</b>\n"
+        f"Қызмет: <b>{data['service']}</b>\n"
+        f"Шебер: <b>{data['master']}</b>\n"
+        f"Күні: <b>{chosen_date}</b>\n"
+        f"Бос емес уақыттар (⛔): <b>{busy_text}</b>\n\n"
+        "<b>5/5 қадам:</b> Бос уақытты таңдаңыз:",
+        parse_mode="HTML",
+        reply_markup=kb_times(booked_times),
+    )
+    await callback.answer()
+
+
+@router.callback_query(F.data.startswith("busy:"))
+async def cb_busy_slot(callback: CallbackQuery) -> None:
+    slot = callback.data.split(":", 1)[1]
+    await callback.answer(
+        f"⛔ {slot} уақыты бұл күні шеберде бос емес. Басқа уақытты таңдаңыз.",
+        show_alert=True,
+    )
 
 
 @router.callback_query(F.data.startswith("tm:"))
@@ -317,8 +476,28 @@ async def cb_time(callback: CallbackQuery, state: FSMContext) -> None:
         await callback.message.edit_text("Алдымен шеберді таңдаңыз:", reply_markup=kb_masters(data["city_id"]))
         await callback.answer()
         return
+    if not data.get("date"):
+        await state.set_state(BookingFlow.choosing_date)
+        await callback.message.edit_text("Алдымен күнді таңдаңыз:", reply_markup=kb_dates())
+        await callback.answer()
+        return
     if chosen_time not in TIME_SLOTS:
         await callback.answer("Уақыт қате таңдалды", show_alert=True)
+        return
+
+    # Қайта тексеру: соңғы сәтте басқа біреу бұл слотты алып үлгермеді ме
+    booked_times = await get_booked_times_for_day(data["city_id"], data["master"], data["date"])
+    if chosen_time in booked_times:
+        await callback.message.edit_text(
+            f"Қала: <b>{data['city_name']}</b>\n"
+            f"Қызмет: <b>{data['service']}</b>\n"
+            f"Шебер: <b>{data['master']}</b>\n"
+            f"Күні: <b>{data['date']}</b>\n\n"
+            f"⛔ <b>{chosen_time}</b> уақыты енді бос емес. Басқа уақытты таңдаңыз:",
+            parse_mode="HTML",
+            reply_markup=kb_times(booked_times),
+        )
+        await callback.answer("Бұл уақыт бос емес", show_alert=True)
         return
 
     await state.update_data(time=chosen_time)
@@ -352,7 +531,7 @@ async def msg_contact(message: Message, state: FSMContext) -> None:
         name_part = text[phone_match.end() :].strip(" ,;-") or "Қонақ клиент"
 
     data = await state.get_data()
-    if not all(data.get(k) for k in ("city_id", "city_name", "address", "service", "master", "time")):
+    if not all(data.get(k) for k in ("city_id", "city_name", "address", "service", "master", "date", "time")):
         await cmd_start(message, state)
         return
 
@@ -366,7 +545,7 @@ async def msg_contact(message: Message, state: FSMContext) -> None:
         "phone": phone,
         "service": data["service"],
         "master": data["master"],
-        "date": datetime.now().strftime("%Y-%m-%d"),
+        "date": data["date"],
         "time": data["time"],
         "status": "Расталды (TG Бот)",
     }
